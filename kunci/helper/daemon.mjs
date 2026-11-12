@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
-import { existsSync, createReadStream, statSync, readFileSync } from 'node:fs'
+import { existsSync, statSync, readFileSync } from 'node:fs'
 import { homedir, platform } from 'node:os'
 import { extname, join } from 'node:path'
 import { mkdir, readFile, writeFile, unlink } from 'node:fs/promises'
@@ -18,6 +18,7 @@ import {
 } from './mac-ax.mjs'
 import { quitHelperProcesses } from './build-helper-app.mjs'
 import { KUNCI_ROOT, extensionOnDisk, refreshCommands } from './repo-paths.mjs'
+import { pipeFile } from './static-file.mjs'
 
 const ROOT = KUNCI_ROOT
 const DIST = join(ROOT, 'dist')
@@ -332,12 +333,12 @@ async function serveStatic(req, res) {
     }
     res.writeHead(200, { 'Content-Type': MIME['.html'] })
     if (head) res.end()
-    else createReadStream(fallback).pipe(res)
+    else pipeFile(fallback, res)
     return true
   }
   res.writeHead(200, { 'Content-Type': MIME[extname(file)] || 'application/octet-stream' })
   if (head) res.end()
-  else createReadStream(file).pipe(res)
+  else pipeFile(file, res)
   return true
 }
 
