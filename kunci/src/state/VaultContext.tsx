@@ -19,7 +19,7 @@ import { entriesFromCsv } from '../lib/csv'
 import { copyText, scheduleClipboardClear, sequentialCopy as runSequential } from '../lib/clipboard'
 import { fillHelper, frontmostApp, pingHelper } from '../lib/helper'
 import { downloadBlob, parseBackupFile, writeFolderBackup } from '../lib/folder-backup'
-import { listenExtensionVault, notifyExtensionLock, requestExtensionBlob, syncExtension } from '../extension/bridge'
+import { listenExtensionVault, notifyExtensionLock, requestExtensionBlob, syncExtension, unlockExtension } from '../extension/bridge'
 import { useToast } from '../components/Toast'
 import { newId } from '../lib/id'
 import { RECOVERY_EMAIL } from '../lib/account'
@@ -340,7 +340,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       setBusy(true)
       try {
         const initial: Vault = { ...EMPTY_VAULT, settings: { ...DEFAULT_SETTINGS } }
-        const { blob, key, recoveryKey } = await encryptVault(initial, password)
+        const { blob, key, dekBytes, recoveryKey } = await encryptVault(initial, password)
         keyRef.current = key
         blobRef.current = blob
         await vaultDb.setBlob(blob)
@@ -352,7 +352,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         await refreshSession.save(await sessionKey(key), blob, Date.now())
         setRecoveryWrapReady(true)
         setPendingRecoveryKey(recoveryKey)
-        syncExtension(blob)
+        unlockExtension(blob, dekBytes)
         try {
           await cloudPutVault(blob)
         } catch (err) {
@@ -375,10 +375,12 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         const unlocked = await unlockBlob<unknown>(blob, password)
         let nextBlob = blob
         let key = unlocked.key
+        let dekBytes = unlocked.dekBytes
         if (blob.v === 1) {
           const migrated = await encryptVault(unlocked.data, password)
           nextBlob = migrated.blob
           key = migrated.key
+          dekBytes = migrated.dekBytes
           await vaultDb.setBlob(nextBlob)
           setPendingRecoveryKey(migrated.recoveryKey)
           try {
@@ -404,7 +406,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         setVault(next)
         setStatus('unlocked')
         await refreshSession.save(await sessionKey(key), nextBlob, Date.now())
-        syncExtension(nextBlob)
+        if (dekBytes) unlockExtension(nextBlob, dekBytes)
+        else syncExtension(nextBlob)
       } catch {
         throw new Error('Kata sandi induk salah')
       } finally {
@@ -685,7 +688,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       }
       setBusy(true)
       try {
-        const { dek } = await unlockWithRecoveryKey(blob, recoveryKey.trim())
+        const { dek, dekBytes } = await unlockWithRecoveryKey(blob, recoveryKey.trim())
         const data = await unlockWithDek<unknown>(blob, dek)
         const nextBlob = await rewrapWithPassword(blob, dek, newPassword)
         keyRef.current = dek
@@ -696,7 +699,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         setStatus('unlocked')
         await refreshSession.save(await sessionKey(dek), nextBlob, Date.now())
         setRecoveryWrapReady(true)
-        syncExtension(nextBlob)
+        unlockExtension(nextBlob, dekBytes)
         try {
           await cloudPutVault(nextBlob)
         } catch (err) {

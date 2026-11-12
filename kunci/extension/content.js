@@ -1030,6 +1030,9 @@ function wireKunciBridge() {
     if (event.data?.type === 'KUNCI_VAULT_LOCK') {
       void send({ type: 'LOCK' })
     }
+    if (event.data?.type === 'KUNCI_VAULT_UNLOCK' && event.origin === location.origin) {
+      void send({ type: 'UNLOCK_FROM_APP', blob: event.data.blob, dekB64: event.data.dekB64 })
+    }
     if (event.data?.type === 'KUNCI_REQUEST_BLOB') {
       void send({ type: 'GET_BLOB' }).then((res) => {
         if (res?.blob) window.postMessage({ type: 'KUNCI_BLOB_FROM_EXT', blob: res.blob }, '*')

@@ -427,6 +427,26 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       await onVaultUnlocked()
       return { ok: true, count: msg.vault.entries?.length ?? 0 }
     }
+    if (msg.type === 'UNLOCK_FROM_APP') {
+      // The app already asked for the master password; asking again in the popup was
+      // the only reason the extension stayed locked. Accept the dek only from a Kunci
+      // page and only when it really opens the blob sent with it.
+      // ponytail: dek crosses window.postMessage on the Kunci page, so another extension
+      // with access to that origin can read it. Upgrade: externally_connectable + fixed id.
+      if (!isKunciAppUrl(sender.url || sender.tab?.url || '')) return { ok: false }
+      if (!isEncryptedBlob(msg.blob) || typeof msg.dekB64 !== 'string') return { ok: false }
+      let vault
+      try {
+        vault = await decryptWithDek(msg.blob, dekFromB64(msg.dekB64))
+      } catch {
+        return { ok: false }
+      }
+      await chrome.storage.local.set({ blob: msg.blob })
+      vaultCache = { blob: msg.blob, vault }
+      await session.set({ unlocked: true, dekB64: msg.dekB64 })
+      await onVaultUnlocked()
+      return { ok: true, count: vault.entries?.length ?? 0 }
+    }
     if (msg.type === 'UNLOCK') {
       const { blob } = await chrome.storage.local.get('blob')
       if (!blob) throw new Error('Belum ada brankas. Buka aplikasi Kunci dulu.')

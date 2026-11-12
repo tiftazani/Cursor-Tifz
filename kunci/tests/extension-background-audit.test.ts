@@ -15,6 +15,8 @@ type Listener = (msg: unknown, sender: unknown, sendResponse: (r: unknown) => vo
 async function realBlob(vault: unknown, dekRaw: Uint8Array) {
   return persistVault(vault as never, dekRaw as never, {
     v: 2,
+    salt: 'c2FsdA==',
+    iter: 600000,
     iv: '',
     data: '',
     savedAt: 0,
@@ -59,7 +61,7 @@ function makeChrome() {
       onStartup: { addListener: () => undefined },
       onInstalled: { addListener: () => undefined },
       reload: () => reloads.push(-1),
-      getManifest: () => ({ version: '1.4.11' }),
+      getManifest: () => ({ version: '1.4.12' }),
     },
     tabs: {
       query: async () => [],
@@ -95,6 +97,65 @@ function ask(listener: Listener, msg: unknown, tabId = 1): Promise<unknown> {
 }
 
 const DEK = new Uint8Array(32).fill(7)
+
+function askFrom(listener: Listener, msg: unknown, url: string): Promise<unknown> {
+  return new Promise((resolve) => {
+    listener(msg, { tab: { id: 9, url }, url }, resolve)
+  })
+}
+
+// The app already holds the dek after the master password; the extension asked for it
+// a second time. The app now hands blob + dek over, and the background must only accept
+// it from a Kunci page and only when that dek really opens that blob.
+describe('background.js unlock from the Kunci app', () => {
+  let harness: ReturnType<typeof makeChrome>
+  let listener: Listener
+  const vault = { entries: [{ id: 'e1', type: 'login', name: 'A', password: 'p1', url: 'https://a.com' }], settings: {} }
+
+  beforeEach(async () => {
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('offline in tests')
+    })
+    harness = makeChrome()
+    listener = await loadBackground(harness)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('opens the extension with the dek the app sends', async () => {
+    const blob = await realBlob(vault, DEK)
+    const res = await askFrom(listener, { type: 'UNLOCK_FROM_APP', blob, dekB64: dekToB64(DEK) }, 'https://kunci.tiftazani-cuciin.workers.dev/')
+    expect(res).toMatchObject({ ok: true, count: 1 })
+    expect(harness.localData.blob).toEqual(blob)
+    expect(harness.sessionData.vault).toBeUndefined()
+    expect(await ask(listener, { type: 'MATCHES', url: 'https://a.com/login' })).toMatchObject({ locked: false })
+  })
+
+  it('refuses a dek that does not open the blob', async () => {
+    const blob = await realBlob(vault, DEK)
+    const res = await askFrom(listener, { type: 'UNLOCK_FROM_APP', blob, dekB64: dekToB64(new Uint8Array(32).fill(8)) }, 'http://127.0.0.1:8780/')
+    expect(res).toMatchObject({ ok: false })
+    expect(harness.sessionData.unlocked).toBeUndefined()
+    expect(harness.localData.blob).toBeUndefined()
+  })
+
+  it('refuses the message from a page that is not Kunci', async () => {
+    const blob = await realBlob(vault, DEK)
+    for (const url of ['https://evil.example/', 'https://127.0.0.1:8780/', 'http://127.0.0.1:5178/']) {
+      const res = await askFrom(listener, { type: 'UNLOCK_FROM_APP', blob, dekB64: dekToB64(DEK) }, url)
+      expect(res).toMatchObject({ ok: false })
+    }
+    expect(harness.sessionData.unlocked).toBeUndefined()
+  })
+
+  it('refuses a blob that is not an encrypted blob', async () => {
+    const res = await askFrom(listener, { type: 'UNLOCK_FROM_APP', blob: { hello: 1 }, dekB64: dekToB64(DEK) }, 'http://localhost:5173/')
+    expect(res).toMatchObject({ ok: false })
+    expect(harness.sessionData.unlocked).toBeUndefined()
+  })
+})
 
 describe('background.js vault writes', () => {
   let harness: ReturnType<typeof makeChrome>

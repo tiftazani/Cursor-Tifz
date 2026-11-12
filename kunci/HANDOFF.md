@@ -174,7 +174,7 @@ jumlah entri nyata, cache pengguna, atau izin native.
 
 Daemon asli sedang berjalan di `http://127.0.0.1:8780`, PID snapshot 41538.
 `/health` terverifikasi HTTP 200, `ok:true`, version/uiRevision/extensionVersion
-`1.4.11`, dan semua path mengarah ke clone lokal di atas.
+sama dengan versi sumber saat snapshot 9 Okt, dan semua path mengarah ke clone lokal di atas.
 Jangan memulai `npm start`/helper kedua atau harness yang bind 8780.
 
 ```sh
@@ -199,7 +199,7 @@ Jangan menghapus IndexedDB, browser profile, `~/.kunci/`, DO storage, atau backu
 
 Pengguna memakai Brave di Mac. Ekstensi unpacked harus dari
 `/Users/tiftazani/Documents/Hermes-AI/Kunci/kunci/extension`, lihat `brave://extensions`.
-Versi sumber `extension/VERSION`: `1.4.11`; manifest sama. Helper memeriksa stamp dan
+Versi sumber `extension/VERSION`: `1.4.12`; manifest sama. Helper memeriksa stamp dan
 menyuruh reload. Versi sama belum menjamin file yang dimuat sama: cek folder/stamp.
 Memindahkan folder dapat mengubah extension id; periksa origin allowlist web, daemon,
 dan ekstensi, jangan membuka izin semua extension atau semua loopback origin.
@@ -226,7 +226,7 @@ Dijalankan dari `kunci/`:
 - LaunchAgent `state=running`, program `/opt/homebrew/bin/node`; `/health` 200.
 - Produksi melalui curl dengan User-Agent browser: `/api/ping` 200 `{"ok":true}`;
   HTML 200 menunjuk `/assets/index-DoL3Sd-u.js`; asset HTTP 200 `text/javascript`,
-  470.209 byte, membawa string versi `1.4.11`. Hash asset sama dengan build lokal.
+  470.209 byte, membawa string versi sumber saat itu. Hash asset sama dengan build lokal.
   urllib tanpa User-Agent mendapat 403; jangan salah baca itu sebagai app mati.
 
 Tidak melakukan deploy, restart service, commit, push, kirim OTP, cloud write, buka

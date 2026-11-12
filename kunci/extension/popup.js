@@ -51,7 +51,7 @@ async function refresh() {
     unlock.hidden = false
     app.hidden = true
     status.textContent = s.hasBlob
-      ? 'Brankas terkunci. Buka bisa 5–10 detik — jangan tutup popup.'
+      ? 'Brankas terkunci. Buka aplikasi Kunci dan ekstensi ikut terbuka, atau ketik kata sandi induk di sini.'
       : 'Buka aplikasi web Kunci dulu, lalu kembali ke sini.'
   }
 }
