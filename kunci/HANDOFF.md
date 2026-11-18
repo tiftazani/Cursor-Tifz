@@ -237,8 +237,8 @@ bukan jaminan penuh keamanan atau seluruh flow pengguna.
 
 Produksi: `https://kunci.tiftazani-cuciin.workers.dev`, Worker `kunci`.
 Bukan Surge/Vercel. Netlify hanya sejarah migrasi. Jangan membuat ulang Netlify.
-Backup/migrasi Netlify pernah dicatat di handoff lama; keberadaan backup dan status
-salinan lama belum diperiksa ulang. Jangan menghapus salinan lama berdasarkan catatan itu.
+Situs Netlify lama `kunci-tifta` dihapus permanen atas permintaan pengguna pada
+18 Nov 2026; `kunci-tifta.netlify.app` sekarang 404.
 
 `wrangler.toml` menunjuk assets `dist` dan `run_worker_first` pada `/api/*` serta
 `/kunci-status`. Worker memakai satu DO dan key `vault`, email tunggal, sesi 12 jam.

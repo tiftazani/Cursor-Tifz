@@ -73,7 +73,7 @@ Jangan mengubah secret cloud yang sudah ada tanpa permintaan.
 
 ### Konteks teknis
 - Repo GitHub `tiftazani/Cursor-Tifz`. `main` punya histori yang tidak berkaitan (berisi cuan-yuk-guys, laundry-ops, .github), jadi PR dari branch kerja tidak bisa di-merge; PR #6 sudah CLOSED atas permintaan user.
-- Akses: https://kunci.tiftazani-cuciin.workers.dev (email + OTP, lalu master password); helper lokal http://127.0.0.1:8780 (`/health` versi 1.4.11 saat dicek); deploy preview Netlify `kunci-tifta`.
+- Akses: https://kunci.tiftazani-cuciin.workers.dev (email + OTP, lalu master password); helper lokal http://127.0.0.1:8780 (`/health` versi 1.4.11 saat dicek); situs Netlify lama `kunci-tifta` sudah dihapus (18 Nov 2026).
 - Output Bash kadang tercampur hook graft; arahkan output tes ke log di /tmp lalu baca dari sana.
 - Tes tidak boleh memanggil Worker produksi. Timeout tes tidak diatasi dengan menaikkan batas waktu.
 - Warning lint `startNew` di `AppShell.tsx:138` dinilai false positive (function declaration ter-hoist); dibiarkan.
