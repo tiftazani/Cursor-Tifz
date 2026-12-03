@@ -73,19 +73,24 @@ Jangan mengubah secret cloud yang sudah ada tanpa permintaan.
 
 ### Konteks teknis
 - Repo GitHub `tiftazani/Cursor-Tifz`. `main` punya histori yang tidak berkaitan (berisi cuan-yuk-guys, laundry-ops, .github), jadi PR dari branch kerja tidak bisa di-merge; PR #6 sudah CLOSED atas permintaan user.
-- Akses: https://kunci.tiftazani-cuciin.workers.dev (email + OTP, lalu master password); helper lokal http://127.0.0.1:8780 (`/health` versi 1.4.11 saat dicek); situs Netlify lama `kunci-tifta` sudah dihapus (18 Nov 2026).
+- Akses: https://kunci.tiftazani-cuciin.workers.dev (email + OTP, lalu master password); helper lokal http://127.0.0.1:8780 (`/health` versi 1.4.13 saat dicek 3 Des 2026); situs Netlify lama `kunci-tifta` sudah dihapus (18 Nov 2026).
 - Output Bash kadang tercampur hook graft; arahkan output tes ke log di /tmp lalu baca dari sana.
 - Tes tidak boleh memanggil Worker produksi. Timeout tes tidak diatasi dengan menaikkan batas waktu.
 - Warning lint `startNew` di `AppShell.tsx:138` dinilai false positive (function declaration ter-hoist); dibiarkan.
-- Harness e2e ekstensi (Chromium, profil sementara, vault sintetis) ada di luar repo: /tmp/kunci-ext-e2e/run.mjs.
+- Harness e2e ekstensi lama di /tmp/kunci-ext-e2e/run.mjs sudah hilang. Harness sementara terbaru (bisa hilang juga): `$TMPDIR/opencode/kunci-picker/run.mjs` (picker login, `chrome.runtime` palsu, 3 akun contoh). Tidak ada tes DOM di repo; Vitest berjalan di mode node.
+- Helper: LaunchAgent `com.kunci.daemon` (`RunAtLoad`, `KeepAlive`). Item "node" di Login Items → Allow in the Background harus menyala; saat `disallowed`, helper tidak jalan setelah reboot. Bila helper hidup tapi UI 000 atau versi kosong di `/health`, `launchctl kickstart -k gui/$(id -u)/com.kunci.daemon`. Bila tidak terdaftar, `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.kunci.daemon.plist`. Penyebab EPERM ke `~/Documents` belum terbukti.
+- Rilis runtime: bump versi (lihat HANDOFF), gate, commit, `npm run deploy` (bukan `wrangler deploy`), cek hash bundle LIVE, lalu pengguna reload ekstensi di Brave.
 - Kredensial hanya di vault terenkripsi (IndexedDB `kunci-vault`, blob di Worker `kunci`); tidak ada file plaintext.
 
 ### Pekerjaan pending
-- [ ] Race antara tulisan ekstensi dan `persist()` web di `VaultContext.tsx` (`listenExtensionVault` di luar `persistChain`): perlu merge entri yang tidak menghidupkan lagi entri yang sudah dihapus. `kunci/src/lib/vault-merge.ts` dan `kunci/tests/vault-merge.test.ts` sudah ada (untracked), tapi belum diintegrasikan ke VaultContext, tes belum dijalankan, belum di-commit.
+- [ ] Race antara tulisan ekstensi dan `persist()` web di `VaultContext.tsx` (`listenExtensionVault` di luar `persistChain`): perlu merge entri yang tidak menghidupkan lagi entri yang sudah dihapus. `kunci/src/lib/vault-merge.ts` dan `kunci/tests/vault-merge.test.ts` sudah ada (untracked), tapi belum diintegrasikan ke VaultContext dan belum di-commit. 3 tesnya gagal; gate dijalankan dengan `--exclude tests/vault-merge.test.ts`.
 - [ ] Untracked lain: `.ignore` (graft) dan `kunci/.audit/port-ab.mjs`, `kunci/.audit/port-live.mjs`. Jangan hapus tanpa persetujuan.
-- [ ] Belum diuji: Brave asli, situs nyata, sinkronisasi cloud.
+- [ ] Belum diuji: Brave asli, situs nyata, sinkronisasi cloud. Khusus: buka ekstensi dari aplikasi (1.4.12) dan tombol Batal di picker login (1.4.13) belum dicek di Brave dengan vault asli.
+- [ ] Helper hidup sendiri setelah reboot belum terbukti sejak izin background dinyalakan.
+- [ ] Ekstensi hanya ikut terbuka saat master password diketik di aplikasi; sesi hasil refresh tidak membukanya (key non-extractable). dek melewati `postMessage`; jalur lebih aman: `externally_connectable` dengan ID ekstensi tetap.
 - [ ] Fitur tim masih proposal; recovery email belum zero-knowledge penuh; belum ada audit kriptografi independen.
 - [ ] User perlu memindahkan sesi ke label sidebar "Kunci" secara manual.
 
 ### Riwayat sesi
 - 2026-10-09 — Migrasi Kunci dari Hermes — gate hijau (tsc, vitest 485/485, lint 0 error, build hash sama dengan LIVE); commit `cb6aa4d` (handoff + `/graft/` di .gitignore), `ef3ca9f` (tes audit background ekstensi dibuat offline), `a2a1ce3` (`rewrapWithPassword` memperbarui savedAt; vitest 486/486), semua di-push; e2e ekstensi 17/17; thread Bugbot di-resolve; PR #6 ditutup.
+- Okt–Des 2026 (opencode) — `29aaa96` ekstensi terbuka saat app di-unlock (1.4.12); `3700c22` helper tidak crash saat file UI gagal dibaca (`helper/static-file.mjs`); `e4a36ce` Netlify `kunci-tifta` dihapus permanen; `ec35fd2` tombol Batal di picker login (1.4.13). Gate: tsc 0, vitest 493/493 (tanpa vault-merge), lint 0, build 0. Deploy LIVE Worker version `4ca3aa30-efda-42e6-ba17-b119a4c316fc`, bundle `index-Bs3rIaKv.js` sama hash dengan `dist`. Semua di-push; HEAD = origin = `ec35fd2`.
