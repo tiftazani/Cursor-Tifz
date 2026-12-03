@@ -125,6 +125,14 @@ hanya karena save lokal berhasil. Backup folder memakai izin File System Access.
 
 Perubahan berikut sudah berada di commit lokal, bukan daftar tugas untuk dibuat ulang:
 
+- 3 Des 2026: race ekstensi vs web. Blob dari ekstensi dulu dibuang bila `savedAt`-nya
+  kalah dari tulisan web yang selesai belakangan, sehingga login yang baru ditangkap
+  hilang. Kini listener berjalan di `persistChain` dan menggabungkan lewat
+  `mergeVaults` (`src/lib/vault-merge.ts`); `persist()` ikut menggabungkan bila ada
+  simpanan ekstensi sesudah draft dibuat. Id yang dihapus permanen dicatat per sesi;
+  blob ekstensi dengan `savedAt` di bawah awal sesi diabaikan. Guard:
+  `tests/vault-merge.test.ts`. Uji browser hanya headless dengan vault sintetis;
+  belum di Brave asli dan belum di-deploy. Detail batas ada di `AGENTS.md`.
 - `61b81fc`, `6bfa1b2`: loopback membedakan port. Login `127.0.0.1:8780` tidak boleh
   ditawarkan di `127.0.0.1:5178`; nama polos `localhost` tidak boleh melompati port.
   Guard: `tests/loopback-port.test.ts`.

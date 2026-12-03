@@ -20,6 +20,7 @@ import { copyText, scheduleClipboardClear, sequentialCopy as runSequential } fro
 import { fillHelper, frontmostApp, pingHelper } from '../lib/helper'
 import { downloadBlob, parseBackupFile, writeFolderBackup } from '../lib/folder-backup'
 import { listenExtensionVault, notifyExtensionLock, requestExtensionBlob, syncExtension, unlockExtension } from '../extension/bridge'
+import { droppedIds, mergeVaults, sameVault } from '../lib/vault-merge'
 import { useToast } from '../components/Toast'
 import { newId } from '../lib/id'
 import { RECOVERY_EMAIL } from '../lib/account'
@@ -145,6 +146,14 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const vaultRef = useRef<Vault | null>(null)
   const clearClipRef = useRef<() => void>(() => {})
   const persistChain = useRef(Promise.resolve())
+  // Ids deleted for good in this session, so an older extension copy cannot bring them back.
+  const purgedRef = useRef(new Set<string>())
+  // Bumped each time an extension blob is folded into the vault, so a save built
+  // before that can tell its snapshot is missing what the extension added.
+  const extSeqRef = useRef(0)
+  // savedAt of the blob this session opened. An extension blob at or below it was
+  // made before the session and may hold entries deleted since; it is not merged.
+  const sessionFloorRef = useRef(0)
 
   useEffect(() => {
     vaultRef.current = vault
@@ -199,6 +208,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
                 throw new Error('Sesi tidak aktif')
               }
               keyRef.current = key
+              sessionFloorRef.current = blob.savedAt ?? 0
               vaultRef.current = restored
               setVault(restored)
               setStatus('unlocked')
@@ -230,9 +240,25 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     const key = keyRef.current
     const blob = blobRef.current
     if (!key || !blob) throw new Error('Brankas terkunci')
+    // Callers build `next` from vaultRef and call persist right away, so vaultRef is
+    // still the vault `next` came from: whatever is gone from both lists was purged.
+    const base = vaultRef.current
+    if (base) for (const id of droppedIds(base, next)) purgedRef.current.add(id)
+    const seq = extSeqRef.current
     let ok = true
     const run = persistChain.current
       .then(async () => {
+        // An extension save landed after `next` was built. Writing `next` as is would
+        // drop that save, so fold it in first.
+        const latest = vaultRef.current
+        if (extSeqRef.current !== seq && latest) {
+          const merged = mergeVaults(next, latest, purgedRef.current)
+          if (!sameVault(merged, next)) {
+            next = merged
+            vaultRef.current = merged
+            setVault(merged)
+          }
+        }
         const updated = await persistWithKey(next, key, blob)
         blobRef.current = updated
         await vaultDb.setBlob(updated)
@@ -299,32 +325,63 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     const stop = listenExtensionVault((incoming) => {
       void (async () => {
         const current = blobRef.current
-        if (current && (current.savedAt ?? 0) >= (incoming.savedAt ?? 0)) return
         const key = keyRef.current
-        // Decrypt BEFORE adopting anything. This used to write the incoming blob to
-        // IndexedDB and the cloud first and only then try the key, swallowing the
-        // failure. When the two sides held different DEKs (a second browser did the
-        // v1→v2 migration), that left blobRef pointing at a blob this key cannot
-        // open while `vault` still held the old plaintext — and the next save wrote
-        // the old key's ciphertext into the new blob's salt/wrap, producing a vault
-        // that opened with NEITHER password. The blob is now only adopted once this
-        // key has proven it can read it.
+        const incomingAt = incoming.savedAt ?? 0
         if (key) {
-          try {
-            const next = normalizeVault(await unlockWithDek(incoming, key))
-            blobRef.current = incoming
-            setRecoveryWrapReady(hasRecoveryWrap(incoming))
-            vaultRef.current = next
-            setVault(next)
-            await vaultDb.setBlob(incoming)
-            await cloudPutVault(incoming).catch(() => undefined)
-          } catch {
-            // A different key owns this blob. Keep the local copy as the source of
-            // truth rather than overwriting it with something we cannot read.
-            toast.push('Brankas di cloud diubah dari perangkat lain. Buka ulang dengan kata sandi induk yang baru.', 'warn')
-          }
+          // Same savedAt is the blob this app already holds. At or below the session
+          // floor it predates this session and may still hold entries deleted since.
+          // Anything else may be an extension save that raced a web save, even when
+          // the web write finished later and is newer, so it is merged, not compared.
+          if (current && (current.savedAt ?? 0) === incomingAt) return
+          if (incomingAt <= sessionFloorRef.current) return
+          const run = persistChain.current.then(async () => {
+            // Decrypt BEFORE adopting anything. This used to write the incoming blob to
+            // IndexedDB and the cloud first and only then try the key, swallowing the
+            // failure. When the two sides held different DEKs (a second browser did the
+            // v1→v2 migration), that left blobRef pointing at a blob this key cannot
+            // open while `vault` still held the old plaintext — and the next save wrote
+            // the old key's ciphertext into the new blob's salt/wrap, producing a vault
+            // that opened with NEITHER password. The blob is now only adopted once this
+            // key has proven it can read it.
+            let theirs: Vault
+            try {
+              theirs = normalizeVault(await unlockWithDek(incoming, key))
+            } catch {
+              // A different key owns this blob. Keep the local copy as the source of
+              // truth rather than overwriting it with something we cannot read.
+              toast.push('Brankas di cloud diubah dari perangkat lain. Buka ulang dengan kata sandi induk yang baru.', 'warn')
+              return
+            }
+            if (keyRef.current !== key) return
+            const local = vaultRef.current
+            const merged = local ? mergeVaults(local, theirs, purgedRef.current) : theirs
+            if (local && sameVault(merged, local)) return
+            extSeqRef.current++
+            vaultRef.current = merged
+            setVault(merged)
+            const held = blobRef.current
+            if (sameVault(merged, theirs) && (!held || incomingAt > (held.savedAt ?? 0))) {
+              // The extension copy already holds everything: adopt it as it is.
+              blobRef.current = incoming
+              setRecoveryWrapReady(hasRecoveryWrap(incoming))
+              await vaultDb.setBlob(incoming)
+              await cloudPutVault(incoming).catch(() => undefined)
+              return
+            }
+            // Both sides hold something the other lacks: write the join and hand it
+            // back to the extension, which stores whatever the app syncs.
+            const updated = await persistWithKey(merged, key, held ?? incoming)
+            blobRef.current = updated
+            await vaultDb.setBlob(updated)
+            syncExtension(updated)
+            await cloudPutVault(updated).catch(() => undefined)
+          })
+          persistChain.current = run.catch(() => {
+            toast.push('Gagal menggabungkan simpanan ekstensi', 'danger')
+          })
           return
         }
+        if (current && (current.savedAt ?? 0) >= incomingAt) return
         blobRef.current = incoming
         setRecoveryWrapReady(hasRecoveryWrap(incoming))
         await vaultDb.setBlob(incoming)
@@ -343,6 +400,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         const { blob, key, dekBytes, recoveryKey } = await encryptVault(initial, password)
         keyRef.current = key
         blobRef.current = blob
+        sessionFloorRef.current = blob.savedAt ?? 0
+        purgedRef.current.clear()
         await vaultDb.setBlob(blob)
         await vaultDb.setHint(newHint)
         await vaultDb.setCreatedAt(Date.now())
@@ -401,6 +460,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         }
         keyRef.current = key
         blobRef.current = nextBlob
+        sessionFloorRef.current = nextBlob.savedAt ?? 0
         setRecoveryWrapReady(hasRecoveryWrap(nextBlob))
         const next = normalizeVault(unlocked.data)
         setVault(next)
@@ -420,6 +480,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const lock = useCallback(() => {
     void refreshSession.clear()
     keyRef.current = null
+    purgedRef.current.clear()
     setVault(null)
     setStatus('locked')
     notifyExtensionLock()
@@ -693,6 +754,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         const nextBlob = await rewrapWithPassword(blob, dek, newPassword)
         keyRef.current = dek
         blobRef.current = nextBlob
+        sessionFloorRef.current = nextBlob.savedAt ?? 0
         await vaultDb.setBlob(nextBlob)
         const next = normalizeVault(data)
         setVault(next)
