@@ -727,6 +727,8 @@ async function maybeAutofill() {
         autofilled = true
       },
     })),
+    // Picking none of them must be possible: close the list, fill nothing.
+    actions: [{ label: 'Batal', onClick: () => undefined }],
   })
 }
 

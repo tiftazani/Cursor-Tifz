@@ -199,7 +199,7 @@ Jangan menghapus IndexedDB, browser profile, `~/.kunci/`, DO storage, atau backu
 
 Pengguna memakai Brave di Mac. Ekstensi unpacked harus dari
 `/Users/tiftazani/Documents/Hermes-AI/Kunci/kunci/extension`, lihat `brave://extensions`.
-Versi sumber `extension/VERSION`: `1.4.12`; manifest sama. Helper memeriksa stamp dan
+Versi sumber `extension/VERSION`: `1.4.13`; manifest sama. Helper memeriksa stamp dan
 menyuruh reload. Versi sama belum menjamin file yang dimuat sama: cek folder/stamp.
 Memindahkan folder dapat mengubah extension id; periksa origin allowlist web, daemon,
 dan ekstensi, jangan membuka izin semua extension atau semua loopback origin.
