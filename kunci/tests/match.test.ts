@@ -7,17 +7,19 @@ describe('url matching', () => {
     expect(hostFromUrl('netflix.com')).toBe('netflix.com')
   })
 
-  it('matches a site and its subdomains', () => {
-    expect(domainsMatch('https://google.com', 'https://accounts.google.com')).toBe(true)
-    expect(domainsMatch('https://mail.google.com', 'https://google.com')).toBe(true)
+  it('matches the exact host only, never a parent or child subdomain', () => {
+    expect(domainsMatch('https://google.com', 'https://accounts.google.com')).toBe(false)
+    expect(domainsMatch('https://mail.google.com', 'https://google.com')).toBe(false)
     expect(domainsMatch('https://google.com', 'https://google.evil.com')).toBe(false)
+    expect(domainsMatch('https://accounts.google.com', 'https://accounts.google.com/signin')).toBe(true)
   })
 
   it('matches saved logins to the current page', () => {
     expect(
       entryMatchesPage({ url: 'https://github.com/login', name: 'GitHub' }, 'https://github.com/session'),
     ).toBe(true)
-    expect(entryMatchesPage({ name: 'slack', appName: 'Slack' }, 'https://app.slack.com')).toBe(true)
+    expect(entryMatchesPage({ name: 'slack', appName: 'Slack' }, 'https://slack.com')).toBe(true)
+    expect(entryMatchesPage({ name: 'slack', appName: 'Slack' }, 'https://app.slack.com')).toBe(false)
   })
 
   it('rejects free text that is not a hostname', () => {

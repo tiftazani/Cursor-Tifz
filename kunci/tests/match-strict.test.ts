@@ -17,9 +17,9 @@ describe('entries are offered only on their own site', () => {
     expect(domainsMatch('https://co', 'https://google.co.uk')).toBe(false)
   })
 
-  it('still matches the site it was saved for, subdomains included', () => {
+  it('still matches the exact host it was saved for, and not its subdomains', () => {
     expect(entryMatchesPage({ url: 'https://github.com/login' }, 'https://github.com/session')).toBe(true)
-    expect(entryMatchesPage({ url: 'https://google.com' }, 'https://accounts.google.com')).toBe(true)
+    expect(entryMatchesPage({ url: 'https://google.com' }, 'https://accounts.google.com')).toBe(false)
     expect(matchesForUrl([{ id: '1', type: 'login', url: 'https://github.com' }], 'https://github.com/login')).toHaveLength(1)
   })
 

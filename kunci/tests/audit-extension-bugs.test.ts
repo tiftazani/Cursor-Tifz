@@ -20,8 +20,10 @@ describe('B2: a name is never a label inside an attacker host', () => {
   it('still answers for the site the name actually is', () => {
     expect(nameMatchesHost('gmail', 'gmail.com')).toBe(true)
     expect(nameMatchesHost('gmail', 'mail.gmail.com')).toBe(true)
-    // app.slack.com is Slack's own host, so the bare name must keep working.
-    expect(entryMatchesPage({ name: 'slack', appName: 'Slack' }, 'https://app.slack.com')).toBe(true)
+    // Offering is exact-host: the bare name answers for slack.com itself, not for
+    // app.slack.com. nameMatchesHost above is still the looser rule duplicates.ts uses.
+    expect(entryMatchesPage({ name: 'slack', appName: 'Slack' }, 'https://slack.com')).toBe(true)
+    expect(entryMatchesPage({ name: 'slack', appName: 'Slack' }, 'https://app.slack.com')).toBe(false)
     expect(nameMatchesHost('bank', 'bank.com.au')).toBe(true)
   })
 

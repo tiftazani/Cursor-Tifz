@@ -61,7 +61,7 @@ function makeChrome() {
       onStartup: { addListener: () => undefined },
       onInstalled: { addListener: () => undefined },
       reload: () => reloads.push(-1),
-      getManifest: () => ({ version: '1.4.13' }),
+      getManifest: () => ({ version: '1.4.14' }),
     },
     tabs: {
       query: async () => [],

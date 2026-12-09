@@ -125,6 +125,15 @@ hanya karena save lokal berhasil. Backup folder memakai izin File System Access.
 
 Perubahan berikut sudah berada di commit lokal, bukan daftar tugas untuk dibuat ulang:
 
+- 9 Des 2026 (1.4.14): login hanya ditawarkan pada host yang sama persis dengan host
+  saat disimpan. Domain induk, subdomain anak, dan subdomain saudara tidak lagi saling
+  cocok; loopback tetap membedakan port; `www.` tetap disamakan. Nama entri hanya
+  dipakai untuk entri tanpa URL, dan nama tanpa titik ("slack") hanya cocok dengan
+  situsnya sendiri (`slack.com`), bukan subdomainnya. Berlaku di `src/lib/match.ts` dan
+  `extension/crypto.js`; `nameMatchesHost` untuk `duplicates.ts` tidak diubah. Guard:
+  `tests/match-exact-host.test.ts`. Akibatnya, entri yang URL-nya domain induk tidak
+  muncul di form login subdomain, dan login di subdomain membuat entri baru. Belum
+  diuji di Brave asli.
 - 3 Des 2026: race ekstensi vs web. Blob dari ekstensi dulu dibuang bila `savedAt`-nya
   kalah dari tulisan web yang selesai belakangan, sehingga login yang baru ditangkap
   hilang. Kini listener berjalan di `persistChain` dan menggabungkan lewat
@@ -132,7 +141,8 @@ Perubahan berikut sudah berada di commit lokal, bukan daftar tugas untuk dibuat 
   simpanan ekstensi sesudah draft dibuat. Id yang dihapus permanen dicatat per sesi;
   blob ekstensi dengan `savedAt` di bawah awal sesi diabaikan. Guard:
   `tests/vault-merge.test.ts`. Uji browser hanya headless dengan vault sintetis;
-  belum di Brave asli dan belum di-deploy. Detail batas ada di `AGENTS.md`.
+  belum di Brave asli. Di-deploy 3 Des 2026 (Worker version `2127206f`). Detail batas
+  ada di `AGENTS.md`.
 - `61b81fc`, `6bfa1b2`: loopback membedakan port. Login `127.0.0.1:8780` tidak boleh
   ditawarkan di `127.0.0.1:5178`; nama polos `localhost` tidak boleh melompati port.
   Guard: `tests/loopback-port.test.ts`.
@@ -207,7 +217,7 @@ Jangan menghapus IndexedDB, browser profile, `~/.kunci/`, DO storage, atau backu
 
 Pengguna memakai Brave di Mac. Ekstensi unpacked harus dari
 `/Users/tiftazani/Documents/Hermes-AI/Kunci/kunci/extension`, lihat `brave://extensions`.
-Versi sumber `extension/VERSION`: `1.4.13`; manifest sama. Helper memeriksa stamp dan
+Versi sumber `extension/VERSION`: `1.4.14`; manifest sama. Helper memeriksa stamp dan
 menyuruh reload. Versi sama belum menjamin file yang dimuat sama: cek folder/stamp.
 Memindahkan folder dapat mengubah extension id; periksa origin allowlist web, daemon,
 dan ekstensi, jangan membuka izin semua extension atau semua loopback origin.

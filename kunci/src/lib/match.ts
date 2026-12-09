@@ -1,4 +1,4 @@
-import { isPublicSuffix, siteLabel } from './site'
+import { isPublicSuffix, registrableDomain, siteLabel } from './site'
 
 export function normalizeUrl(raw: string): string | null {
   const trimmed = raw.trim()
@@ -156,18 +156,27 @@ export function domainsMatch(a: string, b: string): boolean {
   // the saved side was secure and the page is not; a bare "example.com" (no scheme)
   // carries no such promise and still matches.
   if (isSecureUrl(a) && isInsecureUrl(b)) return false
-  if (ha === hb) return true
-  const shorter = ha.length <= hb.length ? ha : hb
-  const longer = shorter === ha ? hb : ha
-  // A bare label ("com", "co", "io") is not a site; only a dotted name may be a suffix.
-  if (!shorter.includes('.')) return false
-  if (!longer.endsWith(`.${shorter}`)) return false
-  // One host ends with the other, but that only means the same site when the shorter
-  // one is a real site rather than a shared suffix. `surge.sh` gives every customer a
-  // name under it, so `pelindo-kpi-monitoring.surge.sh` is somebody else's page and the
-  // login saved for `surge.sh` must not be offered there. Same for github.io, netlify.app,
-  // s3.amazonaws.com and every other public suffix.
-  return !isPublicSuffix(shorter)
+  // Exact host only. A login saved for def.abc.xxx.com is not offered on abc.xxx.com,
+  // xxx.com or ghi.xxx.com, and one saved for xxx.com is not offered on its
+  // subdomains: each host is its own place. hostKey already keeps the port on loopback
+  // and drops a leading `www.`, which is the only normalisation applied.
+  return ha === hb
+}
+
+/**
+ * Whether an entry NAME stands for exactly this host. Used only for entries with no
+ * url, so a name never reaches past a host the entry was saved for.
+ *
+ * A dotted name must be the host itself. A bare service name ("slack", "bank") stands
+ * for the site it names and nothing beneath it: "slack" is offered on slack.com, not on
+ * app.slack.com.
+ */
+function nameIsHost(name: string, host: string): boolean {
+  if (!name || !host || name.includes('@')) return false
+  const token = name.replace(/\s+/g, '').replace(/^www\./, '')
+  if (!token) return false
+  if (token === host) return true
+  return !token.includes('.') && registrableDomain(host) === host && siteLabel(host) === token
 }
 
 function isSecureUrl(raw: string): boolean {
@@ -234,12 +243,14 @@ export function entryMatchesPage(
   pageUrl: string,
 ): boolean {
   const candidates = [entry.url, ...(entry.urls ?? [])].filter(Boolean) as string[]
-  if (candidates.some((u) => domainsMatch(u, pageUrl))) return true
+  // An entry with a url is offered on that exact host and nowhere else; its name
+  // must not carry it to a parent or sibling domain.
+  if (candidates.length) return candidates.some((u) => domainsMatch(u, pageUrl))
   const host = hostFromUrl(pageUrl)
   if (!host) return false
   const name = (entry.name ?? '').toLowerCase()
   const app = (entry.appName ?? '').toLowerCase()
-  return nameMatchesHost(name, host) || nameMatchesHost(app, host)
+  return nameIsHost(name, host) || nameIsHost(app, host)
 }
 
 export function appNameGuess(appName: string, haystack: string): boolean {

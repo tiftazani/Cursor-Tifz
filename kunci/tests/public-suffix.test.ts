@@ -150,11 +150,12 @@ describe('siteLabel reads the real public suffix list', () => {
 })
 
 describe('sites that must keep matching after the fix', () => {
-  it('keeps a site and its own subdomains together', () => {
-    expect(domainsMatch('https://google.com', 'https://accounts.google.com')).toBe(true)
-    expect(domainsMatch('https://mail.google.com', 'https://google.com')).toBe(true)
+  it('matches only the exact host, so a site and its subdomains stay apart', () => {
+    expect(domainsMatch('https://google.com', 'https://accounts.google.com')).toBe(false)
+    expect(domainsMatch('https://mail.google.com', 'https://google.com')).toBe(false)
     expect(domainsMatch('https://github.com/login', 'https://github.com/session')).toBe(true)
-    expect(domainsMatch('https://bank.com.au', 'https://secure.bank.com.au/login')).toBe(true)
+    expect(domainsMatch('https://bank.com.au', 'https://secure.bank.com.au/login')).toBe(false)
+    expect(domainsMatch('https://bank.com.au', 'https://bank.com.au/login')).toBe(true)
   })
 
   it('still refuses an attacker’s subdomain', () => {
